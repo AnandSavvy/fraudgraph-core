@@ -1,0 +1,6 @@
+# Generated data is reproducible with scripts/generate_data.py
+data/
+__pycache__/
+*.pyc
+.venv/
+.env

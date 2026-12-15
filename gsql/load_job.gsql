@@ -1,0 +1,31 @@
+// A loading job maps CSV columns ($0, $1, ...) onto vertices and edges.
+// DEFINE FILENAME declares a named input slot; the real file path is supplied
+// when the job runs (see load_data.gsql). This keeps the job reusable.
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE LOADING JOB load_fraud_data FOR GRAPH FraudGraph {
+  DEFINE FILENAME f_customers;
+  DEFINE FILENAME f_accounts;
+  DEFINE FILENAME f_devices;
+  DEFINE FILENAME f_ips;
+  DEFINE FILENAME f_merchants;
+  DEFINE FILENAME f_owns;
+  DEFINE FILENAME f_uses_device;
+  DEFINE FILENAME f_logged_from;
+  DEFINE FILENAME f_transfers;
+  DEFINE FILENAME f_payments;
+
+  // Vertices
+  LOAD f_customers TO VERTEX Customer VALUES ($0, $1, $2, $3) USING SEPARATOR=",", HEADER="true";
+  LOAD f_accounts  TO VERTEX Account  VALUES ($0, $1, $2)     USING SEPARATOR=",", HEADER="true";
+  LOAD f_devices   TO VERTEX Device   VALUES ($0, $1)         USING SEPARATOR=",", HEADER="true";
+  LOAD f_ips       TO VERTEX IP       VALUES ($0, $1)         USING SEPARATOR=",", HEADER="true";
+  LOAD f_merchants TO VERTEX Merchant VALUES ($0, $1, $2)     USING SEPARATOR=",", HEADER="true";
+
+  // Edges: VALUES (from_id, to_id, [discriminator], attributes...)
+  LOAD f_owns        TO EDGE OWNS        VALUES ($0, $1) USING SEPARATOR=",", HEADER="true";
+  LOAD f_uses_device TO EDGE USES_DEVICE VALUES ($0, $1) USING SEPARATOR=",", HEADER="true";
+  LOAD f_logged_from TO EDGE LOGGED_FROM VALUES ($0, $1) USING SEPARATOR=",", HEADER="true";
+  LOAD f_transfers   TO EDGE TRANSFER    VALUES ($1, $2, $0, $3, $4) USING SEPARATOR=",", HEADER="true";
+  LOAD f_payments    TO EDGE PAYS        VALUES ($1, $2, $0, $3, $4) USING SEPARATOR=",", HEADER="true";
+}

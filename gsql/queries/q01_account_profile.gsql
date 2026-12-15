@@ -1,0 +1,16 @@
+// Q1: Everything directly connected to one account. A "hello world" for GSQL.
+// Key ideas: a vertex SET is the unit of work; SELECT walks one hop from a set
+// along an edge type and returns the set of vertices you land on.
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY account_profile(VERTEX<Account> acct) FOR GRAPH FraudGraph {
+  Start = {acct};
+
+  Owners       = SELECT c FROM Start:a -(rev_OWNS>)-       Customer:c;
+  Devices      = SELECT d FROM Start:a -(USES_DEVICE>)-    Device:d;
+  Ips          = SELECT i FROM Start:a -(LOGGED_FROM>)-    IP:i;
+  SentTo       = SELECT t FROM Start:a -(TRANSFER>)-       Account:t;
+  ReceivedFrom = SELECT s FROM Start:a -(rev_TRANSFER>)-   Account:s;
+
+  PRINT Start, Owners, Devices, Ips, SentTo, ReceivedFrom;
+}

@@ -1,0 +1,21 @@
+// Q3: Find devices used by many accounts (min_accounts or more) across the whole graph.
+// Introduces ACCUMULATORS: variables that collect values in parallel while the
+// query walks the graph. "@x" is attached to each vertex; "@@x" is one global value.
+// Expected on the sample data: the planted ring device with 6 accounts
+// (a few harmless "family" devices have 2, so the default threshold of 3 skips them).
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY device_hubs(INT min_accounts = 3) FOR GRAPH FraudGraph {
+  SumAccum<INT> @account_cnt;                 // per-device counter
+  SetAccum<VERTEX<Account>> @accounts;        // per-device set of accounts
+
+  AllDevices = {Device.*};
+
+  Hubs = SELECT d
+         FROM AllDevices:d -(rev_USES_DEVICE>)- Account:a
+         ACCUM d.@account_cnt += 1,
+               d.@accounts    += a
+         HAVING d.@account_cnt >= min_accounts;
+
+  PRINT Hubs[Hubs.device_type, Hubs.@account_cnt, Hubs.@accounts];
+}

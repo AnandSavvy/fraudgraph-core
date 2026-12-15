@@ -1,0 +1,44 @@
+// Q8: Find connected groups ("rings") of accounts linked through shared devices,
+// even if they are linked indirectly (A shares with B, B shares with C).
+// This is a hand-written Weakly Connected Components: every vertex starts with
+// its own id as a label, then repeatedly adopts the smallest label of its
+// neighbors until nothing changes. Graph Data Science library algorithms do the
+// same thing for you; writing it once yourself is the best way to understand it.
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY device_rings(INT min_size = 3) FOR GRAPH FraudGraph {
+  MinAccum<STRING> @label;
+  OrAccum @@changed = TRUE;
+  MapAccum<STRING, SetAccum<STRING>> @@rings;
+
+  Accts = {Account.*};
+  Devs  = {Device.*};
+
+  A = SELECT a FROM Accts:a POST-ACCUM a.@label = a.account_id;
+  D = SELECT d FROM Devs:d  POST-ACCUM d.@label = d.device_id;
+
+  WHILE @@changed LIMIT 20 DO
+    @@changed = FALSE;
+
+    A2 = SELECT a FROM Accts:a -(USES_DEVICE>)- Device:d
+         ACCUM IF d.@label < a.@label THEN
+                 a.@label += d.@label,
+                 @@changed += TRUE
+               END;
+
+    D2 = SELECT d FROM Accts:a -(USES_DEVICE>)- Device:d
+         ACCUM IF a.@label < d.@label THEN
+                 d.@label += a.@label,
+                 @@changed += TRUE
+               END;
+  END;
+
+  Grouped = SELECT a FROM Accts:a
+            ACCUM @@rings += (a.@label -> a.account_id);
+
+  FOREACH (ring_label, members) IN @@rings DO
+    IF members.size() >= min_size THEN
+      PRINT ring_label, members;
+    END;
+  END;
+}

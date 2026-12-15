@@ -1,0 +1,1 @@
+pyTigerGraph>=1.6

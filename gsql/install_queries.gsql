@@ -1,0 +1,6 @@
+// Compiles every query into a fast, installed endpoint (REST + GSQL).
+// This takes a few minutes the first time. If a query has a syntax error,
+// the error message here tells you the file and line.
+USE GRAPH FraudGraph
+
+INSTALL QUERY ALL

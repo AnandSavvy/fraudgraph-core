@@ -1,0 +1,14 @@
+// Q2: Which other accounts share a device with this account?
+// A 2-hop pattern: Account -> Device -> (other) Accounts. In SQL this is a
+// self-join through a bridge table; here it is just two SELECT statements.
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY shared_device_peers(VERTEX<Account> acct) FOR GRAPH FraudGraph {
+  Start = {acct};
+
+  Devs  = SELECT d FROM Start:a -(USES_DEVICE>)-      Device:d;
+  Peers = SELECT p FROM Devs:d  -(rev_USES_DEVICE>)-  Account:p
+          WHERE p != acct;
+
+  PRINT Devs, Peers;
+}

@@ -1,0 +1,37 @@
+// Q7: Combine several weak signals into one rule-based risk score per account.
+// Real systems feed signals like these into ML models; here we keep it
+// transparent so you can see how each signal is computed with accumulators.
+//   +10 per OTHER account sharing a device
+//   +25 if the owning customer is already flagged
+//   + 1 per inbound transfer
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY account_risk_scores(INT top_k = 10) FOR GRAPH FraudGraph {
+  SumAccum<INT> @acct_cnt;     // on Device: how many accounts use it
+  SumAccum<INT> @peers;        // on Account: other accounts sharing its devices
+  SumAccum<INT> @flag_pts;     // on Account: points from a flagged owner
+  SumAccum<INT> @in_cnt;       // on Account: inbound transfers
+  SumAccum<INT> @score;
+
+  Accts = {Account.*};
+  Custs = {Customer.*};
+
+  D  = SELECT d FROM Accts:a -(USES_DEVICE>)- Device:d
+       ACCUM d.@acct_cnt += 1;
+
+  A1 = SELECT a FROM Accts:a -(USES_DEVICE>)- Device:d
+       ACCUM a.@peers += d.@acct_cnt - 1;
+
+  A2 = SELECT a FROM Custs:c -(OWNS>)- Account:a
+       ACCUM IF c.risk_flag THEN a.@flag_pts += 25 END;
+
+  A3 = SELECT t FROM Accts:s -(TRANSFER>)- Account:t
+       ACCUM t.@in_cnt += 1;
+
+  Scored = SELECT a FROM Accts:a
+           POST-ACCUM a.@score = 10 * a.@peers + a.@flag_pts + a.@in_cnt
+           ORDER BY a.@score DESC
+           LIMIT top_k;
+
+  PRINT Scored[Scored.@score, Scored.@peers, Scored.@flag_pts, Scored.@in_cnt];
+}

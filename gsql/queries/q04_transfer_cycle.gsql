@@ -1,0 +1,29 @@
+// Q4: Does money starting at an account come back to it within max_depth hops?
+// (A circular transfer: A -> B -> C -> D -> A is a classic layering pattern.)
+// Introduces the WHILE-loop + "frontier" pattern for multi-hop traversal.
+// Try it on the cycle accounts listed in data/ground_truth.json.
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY transfer_cycle(VERTEX<Account> start_acct, INT max_depth = 5) FOR GRAPH FraudGraph {
+  OrAccum  @visited;
+  OrAccum  @@cycle_found;
+  MinAccum<INT> @@cycle_length;
+  INT hop = 0;
+
+  Frontier = {start_acct};
+
+  WHILE Frontier.size() > 0 LIMIT max_depth DO
+    hop = hop + 1;
+    Frontier = SELECT t
+               FROM Frontier:s -(TRANSFER>:e)- Account:t
+               WHERE t == start_acct OR NOT t.@visited
+               ACCUM IF t == start_acct THEN
+                       @@cycle_found += TRUE,
+                       @@cycle_length += hop
+                     END
+               POST-ACCUM t.@visited += TRUE
+               HAVING t != start_acct;       // do not keep walking from the start
+  END;
+
+  PRINT @@cycle_found AS cycle_found, @@cycle_length AS shortest_cycle_hops;
+}

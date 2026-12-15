@@ -1,0 +1,23 @@
+# Local TigerGraph Community Edition. Needs roughly 6-8 GB of RAM free for Docker.
+# Start:  docker compose up -d      (first start takes several minutes)
+# GraphStudio UI: http://localhost:14240      REST API: http://localhost:9000
+services:
+  tigergraph:
+    image: tigergraph/community:latest
+    container_name: fraudgraph-tg
+    ports:
+      - "14240:14240"   # GraphStudio (web UI)
+      - "9000:9000"     # REST++ (query endpoints)
+      - "2222:22"       # SSH
+    ulimits:
+      nofile:
+        soft: 1000000
+        hard: 1000000
+    volumes:
+      - ./data:/home/tigergraph/data
+      - ./gsql:/home/tigergraph/gsql
+      - tg_data:/home/tigergraph/tigergraph/data
+    restart: unless-stopped
+
+volumes:
+  tg_data:

@@ -1,0 +1,27 @@
+// Q5: Follow the money. Where can funds from one account reach within max_hops
+// transfers, ignoring small transfers (min_amount)? Shows how edge attributes
+// (e.amount) act as filters during traversal, and how many hops it took.
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY trace_funds(VERTEX<Account> source, INT max_hops = 3, DOUBLE min_amount = 0.0)
+FOR GRAPH FraudGraph {
+  OrAccum        @seen;
+  MinAccum<INT>  @hops;
+  SumAccum<DOUBLE> @received;
+
+  Frontier = {source};
+  Reached  = {source};
+  Init = SELECT s FROM Frontier:s POST-ACCUM s.@seen += TRUE;
+
+  FOREACH i IN RANGE[1, max_hops] DO
+    Frontier = SELECT t
+               FROM Frontier:s -(TRANSFER>:e)- Account:t
+               WHERE e.amount >= min_amount AND NOT t.@seen
+               ACCUM t.@received += e.amount
+               POST-ACCUM t.@seen += TRUE,
+                          t.@hops += i;
+    Reached = Reached UNION Frontier;
+  END;
+
+  PRINT Reached[Reached.@hops, Reached.@received];
+}

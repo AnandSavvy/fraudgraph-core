@@ -1,0 +1,23 @@
+// Q6: Money-mule detection. Which accounts receive from many DIFFERENT senders?
+// SetAccum deduplicates senders for free; POST-ACCUM runs once per vertex after
+// the edge traversal finishes, which is where you compute per-vertex results.
+// Expected on the sample data: the planted mule account (12 distinct senders).
+USE GRAPH FraudGraph
+
+CREATE OR REPLACE QUERY fan_in_mules(INT min_senders = 8) FOR GRAPH FraudGraph {
+  SetAccum<VERTEX<Account>> @senders;
+  SumAccum<DOUBLE> @total_in;
+  SumAccum<INT>    @sender_cnt;
+
+  AllAccounts = {Account.*};
+
+  Mules = SELECT t
+          FROM AllAccounts:s -(TRANSFER>:e)- Account:t
+          ACCUM t.@senders += s,
+                t.@total_in += e.amount
+          POST-ACCUM t.@sender_cnt = t.@senders.size()
+          HAVING t.@sender_cnt >= min_senders
+          ORDER BY t.@sender_cnt DESC;
+
+  PRINT Mules[Mules.@sender_cnt, Mules.@total_in];
+}

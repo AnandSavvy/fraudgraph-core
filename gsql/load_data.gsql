@@ -1,0 +1,15 @@
+// Runs the loading job against the CSVs. The path below is where docker-compose
+// mounts ./data inside the container. Change it if your TigerGraph runs elsewhere.
+USE GRAPH FraudGraph
+
+RUN LOADING JOB load_fraud_data USING
+  f_customers="/home/tigergraph/data/customers.csv",
+  f_accounts="/home/tigergraph/data/accounts.csv",
+  f_devices="/home/tigergraph/data/devices.csv",
+  f_ips="/home/tigergraph/data/ips.csv",
+  f_merchants="/home/tigergraph/data/merchants.csv",
+  f_owns="/home/tigergraph/data/owns.csv",
+  f_uses_device="/home/tigergraph/data/uses_device.csv",
+  f_logged_from="/home/tigergraph/data/logged_from.csv",
+  f_transfers="/home/tigergraph/data/transfers.csv",
+  f_payments="/home/tigergraph/data/payments.csv"

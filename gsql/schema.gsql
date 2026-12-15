@@ -1,0 +1,46 @@
+// ============================================================================
+// FraudGraph schema  (verified on TigerGraph Savanna cloud)
+//
+// Modeling rule of thumb: things you'd point at become VERTICES (customer,
+// account, device...). Relationships between them become EDGES. Events that
+// connect two things (a money transfer) are modeled as edges that carry
+// attributes (amount, time), so multi-hop money-flow queries stay fast.
+//
+//   (Customer)-[OWNS]->(Account)-[USES_DEVICE]->(Device)
+//                         |  \-[LOGGED_FROM]->(IP)
+//                         |  \-[PAYS]->(Merchant)
+//                         \-[TRANSFER]->(Account)
+//
+// Every directed edge gets a REVERSE_EDGE so you can walk it backwards.
+//
+// WHY LOCAL TYPES? Vertex names like Account, Device, IP and Merchant live in a
+// workspace-wide "global" namespace. TigerGraph Savanna workspaces ship with a
+// sample graph that already owns those names, so creating them globally fails
+// with "The vertex name Account is used by another object". Creating an empty
+// graph and adding LOCAL types to it keeps FraudGraph self-contained and
+// leaves other graphs untouched. (On a fresh empty server either style works.)
+// ============================================================================
+
+USE GLOBAL
+CREATE GRAPH FraudGraph()
+USE GRAPH FraudGraph
+
+CREATE SCHEMA_CHANGE JOB fraud_schema FOR GRAPH FraudGraph {
+  ADD VERTEX Customer (PRIMARY_ID customer_id STRING, name STRING, country STRING, risk_flag BOOL) WITH primary_id_as_attribute="true";
+  ADD VERTEX Account (PRIMARY_ID account_id STRING, opened_date DATETIME, status STRING) WITH primary_id_as_attribute="true";
+  ADD VERTEX Device (PRIMARY_ID device_id STRING, device_type STRING) WITH primary_id_as_attribute="true";
+  ADD VERTEX IP (PRIMARY_ID ip_address STRING, country STRING) WITH primary_id_as_attribute="true";
+  ADD VERTEX Merchant (PRIMARY_ID merchant_id STRING, name STRING, category STRING) WITH primary_id_as_attribute="true";
+
+  ADD DIRECTED EDGE OWNS (FROM Customer, TO Account) WITH REVERSE_EDGE="rev_OWNS";
+  ADD DIRECTED EDGE USES_DEVICE (FROM Account, TO Device) WITH REVERSE_EDGE="rev_USES_DEVICE";
+  ADD DIRECTED EDGE LOGGED_FROM (FROM Account, TO IP) WITH REVERSE_EDGE="rev_LOGGED_FROM";
+
+  // Two accounts can transfer to each other many times. DISCRIMINATOR makes the
+  // transaction id part of the edge identity, so each transfer is its own edge.
+  ADD DIRECTED EDGE TRANSFER (FROM Account, TO Account, DISCRIMINATOR(txn_id STRING), amount DOUBLE, ts DATETIME) WITH REVERSE_EDGE="rev_TRANSFER";
+  ADD DIRECTED EDGE PAYS (FROM Account, TO Merchant, DISCRIMINATOR(txn_id STRING), amount DOUBLE, ts DATETIME) WITH REVERSE_EDGE="rev_PAYS";
+}
+
+RUN SCHEMA_CHANGE JOB fraud_schema
+DROP JOB fraud_schema
